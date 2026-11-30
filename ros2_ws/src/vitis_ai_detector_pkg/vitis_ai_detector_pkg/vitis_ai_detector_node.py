@@ -935,6 +935,7 @@ class VitisAiDetectorNode(Node):
         self.get_logger().info(
             f"method {self.method}: {counts[admission.RUN]} frames run, "
             f"{counts[admission.SKIP]} skipped, {counts[admission.REJECT]} rejected"
+            f" ({self.frame_gate.probes} of the runs probes of a mode with too few samples)"
         )
         latencies = self.frame_gate.latencies()
         self.get_logger().info(

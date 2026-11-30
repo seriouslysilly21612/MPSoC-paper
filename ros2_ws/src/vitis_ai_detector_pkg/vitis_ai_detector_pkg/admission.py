@@ -89,6 +89,8 @@ class Profile:
     latency_quantile: float = 0.9    # dynamic L_m: this quantile of them
     latency_min_samples: int = 20    # dynamic L_m: fewer samples -> the value of the profile
     latency_clamp: tuple = (0.5, 1.5)   # dynamic L_m: within these multiples of the profile
+    latency_probe_period_s: float = 0.5  # dynamic L_m: a probe run this often while a mode
+    #                                      has too few samples and nothing passes (0: none)
 
 
 @dataclass(frozen=True)
@@ -174,6 +176,8 @@ def load_profile(path):
     high = _positive(clamp[1], 'dynamic_latency.clamp[1]', path)
     if low > high:
         raise ProfileError(f'{path}: dynamic_latency.clamp: low above high')
+    probe_s = 1e-3 * _positive(dynamic.get('probe_period_ms', 500),
+                               'dynamic_latency.probe_period_ms', path, allow_zero=True)
     return Profile(
         frame_period_s=1e-3 * _positive(raw.get('frame_period_ms'), 'frame_period_ms', path),
         acquisition_s=1e-3 * _positive(raw.get('acquisition_ms'), 'acquisition_ms', path),
@@ -187,7 +191,7 @@ def load_profile(path):
                                            path, allow_zero=True),
         modes=modes,
         latency_window=window, latency_quantile=quantile, latency_min_samples=min_samples,
-        latency_clamp=(low, high))
+        latency_clamp=(low, high), latency_probe_period_s=probe_s)
 
 
 class DynamicLatency:

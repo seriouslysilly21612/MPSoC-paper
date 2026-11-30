@@ -16,7 +16,15 @@ status, decide() by the worker loop.
 A3 and FULL also measure the latency of every mode in the run: a run's
 release is kept until the status first names its result (DynamicLatency).
 With dynamic_latency the rule computes with those latencies; without, it
-computes with the profile and the log still shows what they were. Pure stdlib, no ROS needed:
+computes with the profile and the log still shows what they were.
+
+Probe runs (dynamic_latency, 2026-11-30): a mode measures its latency only
+from its own runs, so while the profile's L_m makes every candidate fail,
+nothing runs and the value never leaves the profile. While a mode has fewer
+than min_samples and no candidate passes, the gate runs that mode once every
+probe_period (action run, reason 'probe'). The result goes to the control
+task like any other, and the control task checks its age as for every result
+(Alg. 1): the probe spends DPU work, never accuracy. Pure stdlib, no ROS needed:
     python3 -m pytest src/vitis_ai_detector_pkg/test/test_frame_gate.py
 """
 import csv
@@ -115,6 +123,8 @@ class FrameGate:
         self.rows = []
         self.counts = {admission.RUN: 0, admission.SKIP: 0, admission.REJECT: 0}
         self.unmatched_results = 0     # results the status named with no run of this gate known
+        self.probes = 0                # runs of a mode that had too few samples (see the top)
+        self._last_probe_s = None
 
     def on_status(self, status):
         """Take the newest admission.Status of the control task."""
@@ -161,6 +171,8 @@ class FrameGate:
                      if self.dynamic_latency else None)
         decision = admission.decide(capture_s, now_s, status, self.contract, self.profile,
                                     self.modes, self.method, self.response_table, latency_s)
+        if self.dynamic_latency:
+            decision = self._probe(decision, now_s, latencies)
         if decision.action == admission.RUN:
             with self._lock:
                 self._pending[capture_s] = (now_s, decision.mode)
@@ -172,6 +184,26 @@ class FrameGate:
         row['lm_used'] = 'dynamic' if self.dynamic_latency else 'profile'
         self.rows.append(row)
         return decision
+
+    def _probe(self, decision, now_s, latencies):
+        """A rejected image run as a probe of a mode with too few samples, or the decision."""
+        period_s = self.profile.latency_probe_period_s
+        if (decision.action != admission.REJECT or decision.reason != 'no_candidate_passes'
+                or not period_s > 0.0):
+            return decision
+        if self._last_probe_s is not None and now_s - self._last_probe_s < period_s:
+            return decision
+        lacking = {candidate.mode: candidate for candidate in decision.candidates
+                   if candidate.action == admission.RUN and candidate.response_ok
+                   and candidate.in_time
+                   and latencies[candidate.mode][1] < self.profile.latency_min_samples}
+        if not lacking:
+            return decision
+        # the mode with the fewest samples; of those, the one with the smaller bound
+        mode = min(lacking, key=lambda m: (latencies[m][1], lacking[m].error_bound_m))
+        self._last_probe_s = now_s
+        self.probes += 1
+        return admission.Decision(admission.RUN, mode, 'probe', decision.candidates)
 
     @staticmethod
     def _log_row(capture_s, now_s, status, decision):

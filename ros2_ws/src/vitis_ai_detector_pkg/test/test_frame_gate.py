@@ -281,3 +281,73 @@ def test_a_run_whose_result_never_came_is_forgotten(files):
     assert len(gate._pending) == 1
     gate.on_status(status_of(gate, stamp_s=NOW + 2.5))
     assert gate._pending == {}
+
+
+# ---- probe runs of dynamic L_m (2026-11-30) ------------------------------------
+
+def probe_files(files, tmp_path, probe_period_ms=None):
+    """A contract that fails with the profile's L_m of 320 (80 ms) and passes with 50 ms.
+
+    Image 40 ms old, one period 1 ms: age 121 ms -> 1 + 3 + 2 + 0.04 * 121 = 10.8 mm > 10;
+    with 50 ms: age 91 ms -> 9.6 mm.
+    """
+    cfg, profile, model = files
+    probe_cfg = tmp_path / 'INDY7_probe.cfg'
+    probe_cfg.write_text(CFG.replace('EPS_V_MPS=0', 'EPS_V_MPS=0.04'), encoding='utf-8')
+    if probe_period_ms is not None:
+        probe_profile = tmp_path / 'mode_profile_probe.yaml'
+        probe_profile.write_text(
+            PROFILE + f'dynamic_latency: {{probe_period_ms: {probe_period_ms}}}\n',
+            encoding='utf-8')
+        profile = str(probe_profile)
+    return str(probe_cfg), profile, model
+
+
+def decide_at(gate, now_s):
+    gate.on_status(status_of(gate, stamp_s=now_s - 0.001))
+    return gate.decide(now_s - 0.040, now_s)
+
+
+def test_a_mode_without_samples_is_probed_while_nothing_passes(files, tmp_path):
+    cfg, profile, model = probe_files(files, tmp_path)
+    fixed = FrameGate('FULL', cfg, profile, model)
+    assert decide_at(fixed, NOW).reason == 'no_candidate_passes'       # no probes without
+    gate = FrameGate('FULL', cfg, profile, model, dynamic_latency=True)
+    first = decide_at(gate, NOW)
+    assert (first.action, first.mode, first.reason) == (admission.RUN, 1, 'probe')
+    assert NOW - 0.040 in gate._pending                                # its latency is measured
+    later = decide_at(gate, NOW + 0.100)                               # within 500 ms: none
+    assert (later.action, later.reason) == (admission.REJECT, 'no_candidate_passes')
+    assert decide_at(gate, NOW + 0.500).reason == 'probe'
+    assert gate.probes == 2 and gate.counts[admission.RUN] == 2
+
+
+def test_probes_end_when_the_mode_has_its_samples(files, tmp_path):
+    cfg, profile, model = probe_files(files, tmp_path)
+    gate = FrameGate('FULL', cfg, profile, model, dynamic_latency=True)
+    for n in range(1, 21):                        # 20 results of 320, each 50 ms
+        release_s = NOW - 10.0 + 0.1 * n
+        gate._pending[release_s - 0.030] = (release_s, 1)
+        gate.on_status(status_of(gate, stamp_s=release_s + 0.051, result_n=n,
+                                 result_capture_s=release_s - 0.030))
+    decision = decide_at(gate, NOW)
+    assert (decision.action, decision.reason) == (admission.RUN, '')   # passes with 50 ms
+    assert gate.probes == 0
+
+
+def test_a_probe_period_of_zero_turns_probes_off(files, tmp_path):
+    cfg, profile, model = probe_files(files, tmp_path, probe_period_ms=0)
+    gate = FrameGate('FULL', cfg, profile, model, dynamic_latency=True)
+    assert decide_at(gate, NOW).reason == 'no_candidate_passes'
+    assert gate.probes == 0
+
+
+def test_a_probe_is_logged_as_a_run(files, tmp_path):
+    cfg, profile, model = probe_files(files, tmp_path)
+    gate = FrameGate('FULL', cfg, profile, model, dynamic_latency=True)
+    decide_at(gate, NOW)
+    path = tmp_path / 'decisions.csv'
+    gate.save_log(str(path))
+    row = list(csv.DictReader(open(path, encoding='utf-8')))[-1]
+    assert (row['action'], row['mode'], row['reason'], row['m1_within_tolerance']) == (
+        'run', '1', 'probe', '0')

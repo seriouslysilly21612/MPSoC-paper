@@ -48,11 +48,18 @@ reference_speed_mps: 0.0
 # 20 ms late: the bridge sends the status every 20 ms). p90, not p99: a late
 # prediction only costs a result the control task refuses by its age cap
 # (2026-11-26: the fixed p99 rejected about 20 % of images that were in time).
+# probe_period_ms: a mode learns its latency only from its own runs, so while
+# it has fewer than min_samples and no candidate passes, one image is run as a
+# probe this often (reason 'probe' in the log; 0: no probes). Without it a
+# contract that fails with the value below never runs anything (2026-11-28,
+# stage c2: bound 15.3 mm with 138 ms against delta 15 mm, 0 runs). The
+# control task still checks the age of a probe's result (Alg. 1).
 dynamic_latency:
   window: 100
   quantile: 0.9
   min_samples: 20
   clamp: [0.5, 1.5]
+  probe_period_ms: 500
 # admission rule, check 3: margin M on the measured response of the control
 # task, which must stay within D_c = the control period (1 ms: the torque of a
 # period goes out with the send of the next one, and a computation past the
