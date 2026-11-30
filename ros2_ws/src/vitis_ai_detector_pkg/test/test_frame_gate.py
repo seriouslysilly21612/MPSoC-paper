@@ -316,9 +316,9 @@ def test_a_mode_without_samples_is_probed_while_nothing_passes(files, tmp_path):
     first = decide_at(gate, NOW)
     assert (first.action, first.mode, first.reason) == (admission.RUN, 1, 'probe')
     assert NOW - 0.040 in gate._pending                                # its latency is measured
-    later = decide_at(gate, NOW + 0.100)                               # within 500 ms: none
+    later = decide_at(gate, NOW + 0.100)                               # within 200 ms: none
     assert (later.action, later.reason) == (admission.REJECT, 'no_candidate_passes')
-    assert decide_at(gate, NOW + 0.500).reason == 'probe'
+    assert decide_at(gate, NOW + 0.200).reason == 'probe'
     assert gate.probes == 2 and gate.counts[admission.RUN] == 2
 
 
