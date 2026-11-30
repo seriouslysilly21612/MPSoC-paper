@@ -50,6 +50,8 @@ public:
 		CGoalFilter::Params	stFilter;	// the workspace checks; dKappa and dGapS: the estimate
 		double				dBeta;		// the estimate: the weight of a result on its velocity (0: the target rests)
 		double				dLossS;		// the target is lost after this time without a folded result [s]
+		int					nWarmFolds;	// the estimate's warm-up: folds after a start (0: none, ObsEstimate.h)
+		double				dWarmSpanS;	// ... and the span of the captures of the last nWarmFolds + 1 [s]
 		/* the position adP[3] of the tool tag in the base frame at the joint angles afQ[OBS_DOF] */
 		void				(*pTagAt)(void* apArg, const float* afQ, double* adP);
 		void*				pTagArg;
@@ -99,6 +101,9 @@ public:
 		                      astCfg.stFilter.dKappa : 1.0;		// as CObsEstimate::SetParams takes it
 		if (!std::isfinite(astCfg.dBeta) || astCfg.dBeta < 0.0 || !(astCfg.dBeta < 4.0 - 2.0 * dAlpha))
 			return false;
+		if (astCfg.nWarmFolds < 0 || astCfg.nWarmFolds >= (int)CObsEstimate::MAX_WARM ||
+		    !std::isfinite(astCfg.dWarmSpanS) || (astCfg.nWarmFolds > 0 && !(astCfg.dWarmSpanS > 0.0)))
+			return false;
 		if (apBox == NULL || apSlot == NULL || astCfg.pTagAt == NULL || !std::isfinite(astCfg.dTolM) ||
 		    !(astCfg.dTolM > 0.0) || astCfg.nStateAge < 0 || astCfg.nStateAge > (int)MAX_STATE_AGE ||
 		    !obs_receiver_start(&m_stR, &s))
@@ -110,7 +115,7 @@ public:
 		m_uStateAge = (uint64_t)astCfg.nStateAge * s.period_ticks;
 		m_cCheck.SetParams(astCfg.stFilter);
 		const CObsEstimate::Params stE = { astCfg.stFilter.dKappa, astCfg.dBeta, astCfg.stFilter.dGapS, astCfg.dLossS,
-		                                   s.ticks_per_s };		// beta 0: the target rests
+		                                   s.ticks_per_s, astCfg.nWarmFolds, astCfg.dWarmSpanS };		// beta 0: the target rests
 		m_cEst.SetParams(stE);
 		for (int v = 0; v < (int)CGoalFilter::eVerdicts; v++)
 			m_anWorkspace[v] = 0;

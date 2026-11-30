@@ -134,6 +134,8 @@ typedef struct stConfigSystem
 	double	dAppGoalRMax, dAppGoalFloor, dAppHover, dAppKappa, dAppGapS, dAppLossS, dAppDurationS;
 	double	adAppHoverXY[2];			// APP_HOVER_XY_M: the hover point beside the object [m, base frame]
 	double	dAppBeta;					// APP_EST_BETA: the weight of a result on the velocity of the estimate (0: none)
+	INT32	nAppWarmFolds;				// APP_EST_WARM_FOLDS: the warm-up of the estimate, folds after a start (0: none)
+	double	dAppWarmSpanS;				// APP_EST_WARM_SPAN_S: ... the last APP_EST_WARM_FOLDS + 1 captures within [s]
 	bool	bAppHoverXYOk;				// it is two finite numbers within CGoalFilter::HOVER_XY_MAX
 	/* the camera of the simulation (sim/SimCamera.h) */
 	INT32	nSimCam;					// SIM_CAM: 1 in place of the bridge (-s only)

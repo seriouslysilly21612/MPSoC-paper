@@ -43,6 +43,8 @@ struct ObsFormat
 		int				nStateAge;
 		double			adTagOffset[3];
 		double			dKappa, dBeta;		// the estimate (APP_EMA_KAPPA, APP_EST_BETA)
+		int				nWarmFolds;			// its warm-up (APP_EST_WARM_FOLDS, APP_EST_WARM_SPAN_S)
+		double			dWarmSpanS;
 	};
 	struct Result {							// during the run
 		CObsGoal::Counts stCounts;			// the control task's side

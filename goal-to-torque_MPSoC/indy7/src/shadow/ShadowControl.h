@@ -87,12 +87,15 @@ enum
 	OBS_N_HOVER_XY,		// 2: the horizontal hover offset x, y (APP_HOVER_XY_M)
 	OBS_N_BETA = OBS_N_HOVER_XY + 2,	// the weight of a result on the velocity of the estimate (APP_EST_BETA; 0: the
 										// target rests, as before)
+	OBS_N_WARM_FOLDS,					// the warm-up of the estimate: folds after a start (APP_EST_WARM_FOLDS; 0: none)
+	OBS_N_WARM_SPAN,					// ... and the span of their captures [s] (APP_EST_WARM_SPAN_S)
 	OBS_NUMBERS
 };
 /* IPC_CMD_OBS_NUMBERS: the numbers of the receiver that the APU sends at its start, in this order (ipc_layout.h):
  * [CONTRACT] and the estimate. The R5 takes them in place of those of its build, the others stay */
 static constexpr int OBS_SENT_INDEX[] = { OBS_N_DELTA, OBS_N_AGE_CAP, OBS_N_E0, OBS_N_G, OBS_N_EPS_V, OBS_N_A_MAX,
-                                      OBS_N_EPS_CAL, OBS_N_EPS_M, OBS_N_EPS_M + 1, OBS_N_BETA };
+                                      OBS_N_EPS_CAL, OBS_N_EPS_M, OBS_N_EPS_M + 1, OBS_N_BETA,
+                                      OBS_N_WARM_FOLDS, OBS_N_WARM_SPAN };
 enum { OBS_SENT = (int)(sizeof(OBS_SENT_INDEX) / sizeof(OBS_SENT_INDEX[0])) };
 
 /* the check value of a controller: of its numbers (ShadowNumbersCrc of shadow/ShadowParams.h) and of its model

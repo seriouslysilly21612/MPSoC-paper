@@ -291,7 +291,7 @@ public:
 			case IPC_REFUSED_NOT_READY:   snprintf(apcOut, auLen, "a drive in Switch on disabled, or the drives went off in that period"); break;
 			case IPC_REFUSED_UNKNOWN:     snprintf(apcOut, auLen, "the firmware does not know this command"); break;
 			case IPC_REFUSED_OBS:         snprintf(apcOut, auLen, "the receiver of the camera results on the R5 has other "
-			                                       "APP_* values than this cfg ([CONTRACT] and APP_EST_BETA come from here), "
+			                                       "APP_* values than this cfg ([CONTRACT] and APP_EST_* come from here), "
 			                                       "or cannot use them, or a method runs there: build the firmware from this "
 			                                       "cfg (bin/ctrl_numbers_header) after a change of the other APP_*"); break;
 			case IPC_REFUSED_ARGUMENT:

@@ -14,6 +14,12 @@
 *	A period with a result in use gets the object at its release,
 *	p + v (t_k - t); a period without one keeps the object it has. The target
 *	is lost after dLossS without a folded result.
+*	Warm-up (2026-11-30): with nWarmFolds > 0 the object is given only while
+*	the estimate has folded more than nWarmFolds results since its start and
+*	the last nWarmFolds + 1 of them were captured within dWarmSpanS. Before,
+*	the velocity is still that of the start (0) or of results too far apart,
+*	and its error is not within the eps_v of the contract; the last object
+*	given stands. 0: no warm-up (as before).
 *	No allocation, no clock: the caller passes the times, in ticks.
 *****************************************************************************/
 #ifndef G2T_OBS_ESTIMATE_H
@@ -31,7 +37,10 @@ public:
 		double dGapS;        // restart after this gap between two captures [s]
 		double dLossS;       // the target is lost after this time without a folded result [s]
 		double dTicksPerS;   // ticks of the times in a second
+		int    nWarmFolds;   // warm-up: folds after a start before the object is given (0: none; < MAX_WARM)
+		double dWarmSpanS;   // warm-up: the last nWarmFolds + 1 captures within this [s]
 	};
+	enum { MAX_WARM = 32 };
 
 	CObsEstimate() { Reset(); }
 
@@ -40,6 +49,8 @@ public:
 		m_stP = astP;
 		if (!(m_stP.dAlpha > 0.0) || m_stP.dAlpha > 1.0)
 			m_stP.dAlpha = 1.0;   // as CGoalFilter: no smoothing rather than an estimate that never moves
+		if (m_stP.nWarmFolds < 0 || m_stP.nWarmFolds >= (int)MAX_WARM)
+			m_stP.nWarmFolds = 0;
 		Reset();
 	}
 
@@ -48,7 +59,10 @@ public:
 		m_bSeeded = m_bRestarted = m_bFolded = false;
 		m_uTe = m_uFoldTk = 0;
 		m_uTarget = 0;
-		m_nFolded = m_nRestarts = 0;
+		m_nFolded = m_nRestarts = m_nHeld = 0;
+		m_nSinceStart = 0;
+		for (int i = 0; i < (int)MAX_WARM; i++)
+			m_auWarmTe[i] = 0;
 		for (int k = 0; k < 3; k++)
 			m_adP[k] = m_adV[k] = 0.0;
 	}
@@ -68,7 +82,12 @@ public:
 			m_adV[k] = m_bRestarted ? 0.0 : m_adV[k] + m_stP.dBeta / dDt * dR;
 		}
 		if (m_bRestarted)
+		{
 			m_nRestarts++;
+			m_nSinceStart = 0;
+		}
+		m_auWarmTe[m_nSinceStart % MAX_WARM] = auTe;
+		m_nSinceStart++;
 		m_bSeeded = m_bFolded = true;
 		m_uTe = auTe;
 		m_uTarget = auTarget;
@@ -84,6 +103,13 @@ public:
 	{
 		if (!m_bFolded && !(abInUse && m_bSeeded && m_stP.dBeta != 0.0))
 			return false;
+		if (!Warm())
+		{
+			if (m_bFolded)
+				m_nHeld++;
+			m_bFolded = false;
+			return false;
+		}
 		m_bFolded = false;
 		const double dDt = (double)(auTk - m_uTe) / m_stP.dTicksPerS;
 		for (int k = 0; k < 3; k++)
@@ -93,19 +119,34 @@ public:
 
 	bool     Lost(uint64_t auTk) const { return m_bSeeded && (double)(auTk - m_uFoldTk) / m_stP.dTicksPerS > m_stP.dLossS; }
 	bool     Restarted() const { return m_bRestarted; }     // the last folded result restarted the estimate
+	/* the warm-up is over: more than nWarmFolds folds since the start, the last nWarmFolds + 1 within dWarmSpanS */
+	bool Warm() const
+	{
+		const long n = m_stP.nWarmFolds;
+		if (n <= 0)
+			return true;
+		if (m_nSinceStart <= n)
+			return false;
+		const uint64_t uLast = m_auWarmTe[(m_nSinceStart - 1) % MAX_WARM];
+		const uint64_t uFirst = m_auWarmTe[(m_nSinceStart - 1 - n) % MAX_WARM];
+		return (double)(uLast - uFirst) / m_stP.dTicksPerS <= m_stP.dWarmSpanS;
+	}
+	long     Held() const { return m_nHeld; }                // folded results whose object the warm-up held back
 	bool     HasFolded() const { return m_bSeeded; }
 	long     Folded() const { return m_nFolded; }
 	long     Restarts() const { return m_nRestarts; }
 	uint32_t Target() const { return m_uTarget; }
 
 private:
-	Params   m_stP{0.4, 0.0, 1.0, 1.0, 1e9};
+	Params   m_stP{0.4, 0.0, 1.0, 1.0, 1e9, 0, 0.0};
 	bool     m_bSeeded, m_bRestarted, m_bFolded;
 	uint64_t m_uTe;         // capture of the last folded result
 	uint64_t m_uFoldTk;     // release of the period that folded it
 	uint32_t m_uTarget;
 	double   m_adP[3], m_adV[3];
-	long     m_nFolded, m_nRestarts;
+	long     m_nFolded, m_nRestarts, m_nHeld;
+	long     m_nSinceStart;           // folds since the last start
+	uint64_t m_auWarmTe[MAX_WARM];    // their captures (ring)
 };
 
 #endif // G2T_OBS_ESTIMATE_H

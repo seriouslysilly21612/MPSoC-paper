@@ -89,6 +89,8 @@ stConfigSystem::stConfigSystem()
 	bAppHoverXYOk = true;
 	dAppKappa = 0.4;
 	dAppBeta = 0.0;
+	nAppWarmFolds = 0;
+	dAppWarmSpanS = 0.0;
 	dAppGapS = 1.0;
 	dAppLossS = 1.0;
 	dAppDurationS = 0.0;
@@ -578,6 +580,8 @@ CConfig::Parse()
 	}
 	cF.Double(S, "APP_EMA_KAPPA", s.dAppKappa);
 	cF.Double(S, "APP_EST_BETA", s.dAppBeta);
+	cF.Int(S, "APP_EST_WARM_FOLDS", s.nAppWarmFolds);
+	cF.Double(S, "APP_EST_WARM_SPAN_S", s.dAppWarmSpanS);
 	cF.Double(S, "APP_GAP_S", s.dAppGapS);
 	cF.Double(S, "APP_LOSS_S", s.dAppLossS);
 	cF.Double(S, "APP_DURATION_S", s.dAppDurationS);

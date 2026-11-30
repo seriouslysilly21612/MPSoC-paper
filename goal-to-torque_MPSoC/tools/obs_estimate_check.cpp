@@ -49,6 +49,8 @@ CObsEstimate::Params Params(double adBeta)
 	st.dGapS = 1.0;
 	st.dLossS = 1.0;
 	st.dTicksPerS = 1e6;
+	st.nWarmFolds = 0;
+	st.dWarmSpanS = 0.0;
 	return st;
 }
 
@@ -176,6 +178,57 @@ void Lost()
 	Expect(!cEst.Lost(Us(3.5)), "a result again: not lost");
 }
 
+/* the warm-up (2026-11-30): no object before more than nWarmFolds folds since a start, with the last
+ * nWarmFolds + 1 captured within dWarmSpanS; results far apart keep it back; a restart begins it again */
+void WarmUp()
+{
+	CObsEstimate::Params st = Params(0.05);
+	st.nWarmFolds = 10;
+	st.dWarmSpanS = 0.7;
+	CObsEstimate cEst;
+	cEst.SetParams(st);
+	double adZ[3] = { 0.5, 0.0, 0.1 }, adP[3] = { 9.0, 9.0, 9.0 };
+	int nGiven = 0, nFirst = -1;
+	for (int i = 0; i < 20; i++)				// 33 ms apart, the object moves 0.1 m/s in y
+	{
+		const double t = 1.0 + 0.033 * i;
+		adZ[1] = 0.1 * t;
+		cEst.Fold(adZ, Us(t), 1, Us(t + 0.1));
+		if (cEst.Object(Us(t + 0.1), true, adP))
+		{
+			nGiven++;
+			if (nFirst < 0)
+				nFirst = i;
+		}
+	}
+	Expect(nFirst == 10 && nGiven == 10 && cEst.Held() == 10,
+	       "results 33 ms apart: the first object after 11 folds, the 10 before held");
+	CObsEstimate cSparse;
+	cSparse.SetParams(st);
+	bool bAny = false;
+	for (int i = 0; i < 30; i++)				// 200 ms apart (the probes): 11 captures span 2 s > 0.7 s
+	{
+		const double t = 1.0 + 0.2 * i;
+		adZ[1] = 0.1 * t;
+		cSparse.Fold(adZ, Us(t), 1, Us(t + 0.1));
+		bAny = cSparse.Object(Us(t + 0.1), true, adP) || bAny;
+	}
+	Expect(!bAny && cSparse.Held() == 30, "results 200 ms apart: no object (the velocity is not learned)");
+	const double adOther[3] = { 0.5, 0.3, 0.1 };
+	Expect(cEst.Fold(adOther, Us(3.0), 2, Us(3.1)) && cEst.Restarted() && !cEst.Object(Us(3.1), true, adP),
+	       "another target: the warm-up begins again");
+	st.nWarmFolds = 0;
+	CObsEstimate cNone;
+	cNone.SetParams(st);
+	cNone.Fold(adZ, Us(1.0), 1, Us(1.1));
+	Expect(cNone.Object(Us(1.1), true, adP) && cNone.Held() == 0, "nWarmFolds 0: the object from the first fold");
+	st.nWarmFolds = CObsEstimate::MAX_WARM;
+	CObsEstimate cBad;
+	cBad.SetParams(st);
+	cBad.Fold(adZ, Us(1.0), 1, Us(1.1));
+	Expect(cBad.Object(Us(1.1), true, adP), "nWarmFolds at MAX_WARM: taken as 0");
+}
+
 } // namespace
 
 int main()
@@ -186,6 +239,7 @@ int main()
 	ObjectOfAPeriod();
 	Moves();
 	Lost();
+	WarmUp();
 	printf("%s: %d checks failed\n", g_nFailed == 0 ? "PASS" : "FAIL", g_nFailed);
 	return g_nFailed == 0 ? 0 : 1;
 }

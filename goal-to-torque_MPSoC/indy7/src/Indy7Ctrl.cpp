@@ -511,6 +511,8 @@ CRobotIndy7::InitObs()
 	stG.nStateAge = (int)stSys.nSimStateDelay;
 	stG.stFilter = AppFilter();
 	stG.dBeta = stSys.dAppBeta;
+	stG.nWarmFolds = (int)stSys.nAppWarmFolds;
+	stG.dWarmSpanS = stSys.dAppWarmSpanS;
 	stG.dLossS = stSys.dAppLossS;
 	stG.pTagAt = [](void* apArg, const float* afQ, double* adP)
 	{
@@ -570,6 +572,8 @@ CRobotIndy7::InitObs()
 	stM.nStateAge = stG.nStateAge;
 	stM.dKappa = stG.stFilter.dKappa;
 	stM.dBeta = stG.dBeta;
+	stM.nWarmFolds = stG.nWarmFolds;
+	stM.dWarmSpanS = stG.dWarmSpanS;
 	for (int k = 0; k < 3; k++)
 		stM.adTagOffset[k] = m_adTagOffset[k];
 	printf("[APP] method %s: the camera results go through the mailbox%s (%d of its %d slots); the control task uses "

@@ -119,6 +119,10 @@ CControlCycle::ObsSettings(const double* adN, double adTicksPerS, CObsGoal::Conf
 	c.stFilter.dKappa = n[OBS_N_KAPPA];
 	c.stFilter.dGapS = n[OBS_N_GAP];
 	c.dBeta = n[OBS_N_BETA];
+	const double dWarm = n[OBS_N_WARM_FOLDS];
+	c.nWarmFolds = (dWarm >= 0.0 && dWarm < (double)CObsEstimate::MAX_WARM && dWarm == std::floor(dWarm)) ? (int)dWarm
+	                                                                                                    : -1;
+	c.dWarmSpanS = n[OBS_N_WARM_SPAN];
 	c.dLossS = n[OBS_N_LOSS];
 	c.pTagAt = &CControlCycle::TagAt;
 	c.pTagArg = this;

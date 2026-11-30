@@ -63,9 +63,9 @@ static const double CTRL_NUMBERS[CTRL_NUMBERS_COUNT] =
 
 /* the receiver: [CONTRACT] and beta come from the APU at its start (IPC_CMD_OBS_NUMBERS); other values of
  * the rest refuse the methods with the mailbox (IPC_CMD_OBS), not the controller */
-#define CTRL_OBS_NUMBERS_CRC   0x2D33FE1Cu	/* of the numbers below: IPC_CMD_OBS brings the APU's */
+#define CTRL_OBS_NUMBERS_CRC   0x645356FDu	/* of the numbers below: IPC_CMD_OBS brings the APU's */
 #define CTRL_CONTRACT_CRC      0x2E7B0347u	/* of [CONTRACT] (obs/ObsContract.h): the camera side compares it */
-#define CTRL_OBS_NUMBERS_COUNT 28
+#define CTRL_OBS_NUMBERS_COUNT 30
 
 static const double CTRL_OBS_NUMBERS[CTRL_OBS_NUMBERS_COUNT] =
 {
@@ -97,6 +97,8 @@ static const double CTRL_OBS_NUMBERS[CTRL_OBS_NUMBERS_COUNT] =
 	-0x1.999999999999ap-5,	/* -0.05: hover offset x [m] */
 	0x0p+0,	/* 0: hover offset y [m] */
 	0x0p+0,	/* 0: estimate beta (sent at the start: IPC_CMD_OBS_NUMBERS) */
+	0x0p+0,	/* 0: estimate warm-up folds (sent at the start) */
+	0x0p+0,	/* 0: estimate warm-up span [s] (sent at the start) */
 };
 
 #endif /* CTRL_NUMBERS_H */

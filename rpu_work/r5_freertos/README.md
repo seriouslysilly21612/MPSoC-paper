@@ -685,6 +685,25 @@ the method.
   a method runs, for another `APP_*`, an unstable beta, a negative term; the status's check value), and the other
   checks of `make tools` as before. Not checked here: the Vitis build and the board.
 
+### The warm-up of the estimate (`APP_EST_WARM_FOLDS`, `APP_EST_WARM_SPAN_S`; 2026-11-30)
+
+With beta above 0 the velocity of the estimate starts at 0 at every start (the first result, another target, a gap
+of more than `APP_GAP_S`) and is learned from the results; the `eps_v` of `[CONTRACT]` (the error of that velocity)
+holds only once it has been. In a HIL run (stage 0.10 m/s, beta 0.05) the receiver took results with ebar <= delta
+whose object at use was up to 57 mm off, while the results came only every 200 ms (the probes of the camera side).
+`CObsEstimate` now gives the object only while more than `APP_EST_WARM_FOLDS` results were folded since the start and
+the last `APP_EST_WARM_FOLDS + 1` were captured within `APP_EST_WARM_SPAN_S`; before, the last object stands (no
+goal is written). Results still fold, so the velocity is learned. 0 folds (the default): as before.
+
+- The two numbers are sent with `[CONTRACT]` and beta (`OBS_SENT_INDEX`: 12 numbers, of 13 the command has room for):
+  no new firmware for another value. Refused: folds not whole, below 0 or 32 and above (the ring of captures), or
+  folds above 0 without a span above 0.
+- `CTRL_OBS_NUMBERS` has 30 numbers; its check value for `INDY7.cfg` is 0x645356FD. The controller's (0x9B2C0F75), the
+  bus's (0xB2DB751F) and `[CONTRACT]`'s (0x2E7B0347) are unchanged. The IPC layout is unchanged (8): an APU and a
+  firmware of before and after differ in the check value of the receiver, and `IPC_CMD_OBS_NUMBERS` is refused.
+- Checked on a PC: `bin/obs_estimate_check` (the first object after the folds, none from results 200 ms apart, again
+  after another target, none with 0), `bin/obs_command_check` (the three refusals), the other checks of `make tools`.
+
 ## The split into modules (2026-11-15)
 
 `cia402_soem.c` (953 lines) became the modules in the table above, at the request of the firmware's

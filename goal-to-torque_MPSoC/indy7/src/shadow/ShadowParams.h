@@ -86,6 +86,8 @@ inline void ObsNumbers(const CConfig& acConfig, double* adNumbers)
 	for (int k = 0; k < 2; k++)
 		n[OBS_N_HOVER_XY + k] = stS.adAppHoverXY[k];
 	n[OBS_N_BETA]      = stS.dAppBeta;
+	n[OBS_N_WARM_FOLDS] = (double)stS.nAppWarmFolds;
+	n[OBS_N_WARM_SPAN] = stS.dAppWarmSpanS;
 }
 
 /* the check value of anCount numbers: their count, then each as 8 bytes, least significant first */
